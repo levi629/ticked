@@ -1,0 +1,129 @@
+CREATE TABLE cities (
+    city_id SERIAL PRIMARY KEY,
+    city_name VARCHAR(100) NOT NULL
+);
+CREATE TABLE stations (
+    station_id SERIAL PRIMARY KEY,
+    city_id INT REFERENCES cities(city_id),
+    station_name VARCHAR(150),
+    address TEXT
+);
+CREATE TABLE operators (
+    operator_id SERIAL PRIMARY KEY,
+    operator_name VARCHAR(150),
+    phone VARCHAR(20)
+);
+CREATE TABLE buses (
+    bus_id SERIAL PRIMARY KEY,
+    operator_id INT REFERENCES operators(operator_id),
+    plate_number VARCHAR(20),
+    bus_type VARCHAR(50),
+    seat_count INT
+);
+CREATE TABLE bus_seats (
+    seat_id SERIAL PRIMARY KEY,
+    bus_id INT REFERENCES buses(bus_id),
+    seat_number INT
+);
+CREATE TABLE routes (
+    route_id SERIAL PRIMARY KEY,
+    departure_city_id INT REFERENCES cities(city_id),
+    arrival_city_id INT REFERENCES cities(city_id),
+    distance_km INT,
+    duration_min INT
+);
+CREATE TABLE trips (
+    trip_id SERIAL PRIMARY KEY,
+    route_id INT REFERENCES routes(route_id),
+    bus_id INT REFERENCES buses(bus_id),
+    operator_id INT REFERENCES operators(operator_id),
+    departure_station_id INT REFERENCES stations(station_id),
+    arrival_station_id INT REFERENCES stations(station_id),
+    departure_time TIMESTAMP,
+    arrival_time TIMESTAMP,
+    base_price NUMERIC(10,2),
+    status VARCHAR(20) DEFAULT 'active'
+);
+CREATE TABLE bookings (
+    booking_id SERIAL PRIMARY KEY,
+    booking_code VARCHAR(20) UNIQUE,
+    customer_phone VARCHAR(20),
+    customer_name VARCHAR(100),
+    trip_id INT REFERENCES trips(trip_id),
+    total_amount NUMERIC(10,2),
+    booking_status VARCHAR(20), -- pending, paid, cancelled
+    created_at TIMESTAMP DEFAULT NOW(),
+    expires_at TIMESTAMP
+);
+CREATE TABLE booking_passengers (
+    bp_id SERIAL PRIMARY KEY,
+    booking_id INT REFERENCES bookings(booking_id),
+    passenger_name VARCHAR(100),
+    passenger_phone VARCHAR(20),
+    seat_number INT,
+    fare NUMERIC(10,2)
+);
+CREATE TABLE payments (
+    payment_id SERIAL PRIMARY KEY,
+    booking_id INT REFERENCES bookings(booking_id),
+    amount NUMERIC(10,2),
+    method VARCHAR(50),
+    status VARCHAR(20),
+    transaction_id VARCHAR(100),
+    paid_at TIMESTAMP
+);
+INSERT INTO cities (city_name) VALUES
+('Улаанбаатар'),
+('Дархан'),
+('Эрдэнэт'),
+('Хархорин'),
+('Сайншанд');
+INSERT INTO stations (city_id, station_name, address) VALUES
+(1, 'Dragon Terminal', 'Songino Khairkhan'),
+(1, 'Nomin Terminal', 'Bayanzurkh'),
+(2, 'Darkhan Station', 'Darkhan center'),
+(3, 'Erdenet Station', 'Erdenet center'),
+(4, 'Kharkhorin Station', 'Uvurkhangai'),
+(5, 'Sainshand Station', 'Dornogovi');
+INSERT INTO operators (operator_name, phone) VALUES
+('TransDep', '99112233'),
+('ExpressBus', '88112233');
+INSERT INTO buses (operator_id, plate_number, bus_type, seat_count) VALUES
+(1, 'UBA1234', '45 seat', 45),
+(1, 'UBB5678', '30 seat', 30),
+(2, 'UBC9999', '45 seat', 45);
+INSERT INTO bus_seats (bus_id, seat_number)
+SELECT 1, generate_series(1,45);
+
+INSERT INTO bus_seats (bus_id, seat_number)
+SELECT 2, generate_series(1,30);
+
+INSERT INTO bus_seats (bus_id, seat_number)
+SELECT 3, generate_series(1,45);
+
+INSERT INTO routes (departure_city_id, arrival_city_id, distance_km, duration_min) VALUES
+(1, 2, 220, 240),
+(1, 3, 370, 420),
+(1, 4, 380, 450),
+(1, 5, 450, 500);
+INSERT INTO trips 
+(route_id, bus_id, operator_id, departure_station_id, arrival_station_id, departure_time, arrival_time, base_price)
+VALUES
+(1, 1, 1, 1, 3, '2026-03-20 08:00', '2026-03-20 12:00', 30000),
+(2, 2, 1, 2, 4, '2026-03-20 09:00', '2026-03-20 15:00', 45000),
+(3, 3, 2, 1, 5, '2026-03-20 07:30', '2026-03-20 14:30', 50000);
+INSERT INTO bookings 
+(booking_code, customer_phone, customer_name, trip_id, total_amount, booking_status, expires_at)
+VALUES
+('BK001', '99110000', 'Bat', 1, 60000, 'paid', NOW() + INTERVAL '1 day'),
+('BK002', '99112222', 'Bold', 2, 45000, 'pending', NOW() + INTERVAL '10 minutes');
+INSERT INTO booking_passengers 
+(booking_id, passenger_name, passenger_phone, seat_number, fare)
+VALUES
+(1, 'Bat', '99110000', 1, 30000),
+(1, 'Sara', '99110001', 2, 30000),
+(2, 'Bold', '99112222', 5, 45000);
+INSERT INTO payments 
+(booking_id, amount, method, status, transaction_id, paid_at)
+VALUES
+(1, 60000, 'QPAY', 'paid', 'TX123456', NOW());
